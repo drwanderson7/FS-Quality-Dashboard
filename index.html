@@ -2273,6 +2273,9 @@
                     weldBadge:   lineYoyBadge(lineKpi.y26.rawWeld,   lineKpi.y25.rawWeld),
                     finishBadge: lineYoyBadge(lineKpi.y26.rawFinish, lineKpi.y25.rawFinish),
                     overallBadge:lineYoyBadge(lineKpi.y26.rawAll,    lineKpi.y25.rawAll),
+                    weldOverGoal:    (lineKpi.y26.rawWeld   !== null && lineKpi.y26.rawWeld   > 3),
+                    finishOverGoal:  (lineKpi.y26.rawFinish !== null && lineKpi.y26.rawFinish > 4),
+                    overallOverGoal: (lineKpi.y26.rawAll    !== null && lineKpi.y26.rawAll    > 7),
                 };
                 sections.push({ lineLabel, lineSectionImgs, kpiHtml, lineKpis });
             }
@@ -2300,7 +2303,7 @@
                             <div class="kpi-body">
                                 <div class="kpi-label">Missed + Rejected Welds / Trailer</div>
                                 <div class="kpi-values">
-                                    <span class="kpi-main">${sec.lineKpis.y26.avgWeld}</span>
+                                    <span class="kpi-main" style="color:${sec.lineKpis.weldOverGoal ? '#dc2626' : '#111827'};">${sec.lineKpis.y26.avgWeld}</span>
                                     <span class="kpi-prev">2025: ${sec.lineKpis.y25.avgWeld}</span>
                                 </div>
                                 ${sec.lineKpis.weldBadge}
@@ -2311,7 +2314,7 @@
                             <div class="kpi-body">
                                 <div class="kpi-label">Finishing Defects / Trailer</div>
                                 <div class="kpi-values">
-                                    <span class="kpi-main">${sec.lineKpis.y26.avgFinish}</span>
+                                    <span class="kpi-main" style="color:${sec.lineKpis.finishOverGoal ? '#dc2626' : '#111827'};">${sec.lineKpis.y26.avgFinish}</span>
                                     <span class="kpi-prev">2025: ${sec.lineKpis.y25.avgFinish}</span>
                                 </div>
                                 ${sec.lineKpis.finishBadge}
@@ -2322,7 +2325,7 @@
                             <div class="kpi-body">
                                 <div class="kpi-label">Overall Avg Defects / Trailer</div>
                                 <div class="kpi-values">
-                                    <span class="kpi-main">${sec.lineKpis.y26.avgAll}</span>
+                                    <span class="kpi-main" style="color:${sec.lineKpis.overallOverGoal ? '#dc2626' : '#111827'};">${sec.lineKpis.y26.avgAll}</span>
                                     <span class="kpi-prev">2025: ${sec.lineKpis.y25.avgAll}</span>
                                 </div>
                                 ${sec.lineKpis.overallBadge}
