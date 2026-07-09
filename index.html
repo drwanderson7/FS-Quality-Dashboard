@@ -1217,6 +1217,8 @@
                 // kpiAvgDefects (primary timeframe) is set above from timeframe-scoped data
 
                 // YoY badge helper
+                // Goal thresholds — used to color the VALUE itself (not the YoY badge)
+                const GOAL_WELD = 3, GOAL_FINISH = 4, GOAL_OVERALL = 7;
                 function setYoY(badgeId, labelId, cur, prev) {
                     const badge = document.getElementById(badgeId);
                     const lbl   = document.getElementById(labelId);
@@ -1227,7 +1229,7 @@
                     }
                     const diff = cur - prev;
                     const pct  = Math.abs(diff / prev * 100).toFixed(1);
-                    const improved = diff < 0; // lower is better for all three
+                    const improved = diff < 0; // pure YoY comparison — lower is better
                     const arrow = diff < 0 ? '▼' : '▲';
                     badge.textContent = `${arrow} ${Math.abs(diff).toFixed(2)} (${pct}%)`;
                     badge.className = `text-xs font-bold px-2 py-0.5 rounded-full ${improved ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`;
@@ -1235,29 +1237,47 @@
                     lbl.textContent = improved ? 'vs 2025 ✓ Improved' : 'vs 2025 ✗ Higher';
                 }
 
+                // Color the main value red if it's above goal, else default dark color
+                function setValueGoalColor(valueId, cur, goal) {
+                    const el = document.getElementById(valueId);
+                    if (!el || cur === null) return;
+                    if (cur > goal) {
+                        el.classList.remove('text-slate-900');
+                        el.classList.add('text-red-600');
+                    } else {
+                        el.classList.remove('text-red-600');
+                        el.classList.add('text-slate-900');
+                    }
+                }
+
                 setYoY('yoyWeldBadge',   'yoyWeldLabel',   mPrimary.avgWeld,   mPrior.avgWeld);
                 setYoY('yoyFinishBadge', 'yoyFinishLabel', mPrimary.avgFinish, mPrior.avgFinish);
+                setValueGoalColor('kpiWeld26',   mPrimary.avgWeld,   GOAL_WELD);
+                setValueGoalColor('kpiFinish26', mPrimary.avgFinish, GOAL_FINISH);
 
                 // For overall avg, use the topTrueTrailers-scoped value for the badge
                 const avg26ForBadge = topTrueTrailers > 0 ? overallDefects / topTrueTrailers : null;
                 setYoY('yoyAvgBadge', 'yoyAvgLabel', avg26ForBadge, mPrior.avgAll);
+                setValueGoalColor('kpiAvgDefects', avg26ForBadge, GOAL_OVERALL);
 
                 // ----- MINI YoY STRIP above weekly chart (same data, compact layout) -----
                 (function renderWeeklyKpiStrip() {
                     const strip = document.getElementById('weeklyKpiStrip');
                     if (!strip) return;
 
-                    function miniCard(icon, label, val26, val25, badge26, badgeGood) {
+                    function miniCard(icon, label, val26, val25, badge26, badgeGood, goal) {
                         const badgeHtml = badge26 !== null
                             ? `<span class="text-xs font-bold px-1.5 py-0.5 rounded-full ${badgeGood ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${badge26}</span>`
                             : '';
+                        const overGoal = (goal !== undefined && val26 !== null && val26 > goal);
+                        const valColor = overGoal ? 'text-red-600' : 'text-slate-900';
                         return `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
                             <div class="flex items-center gap-1.5 mb-1.5">
                                 <span class="text-base">${icon}</span>
                                 <p class="text-xs text-slate-500 font-semibold leading-tight truncate">${label}</p>
                             </div>
                             <div class="flex items-baseline justify-between gap-1">
-                                <span class="text-lg font-bold text-slate-900">${val26 !== null ? val26.toFixed(2) : '—'}</span>
+                                <span class="text-lg font-bold ${valColor}">${val26 !== null ? val26.toFixed(2) : '—'}</span>
                                 <span class="text-xs text-slate-400">${val25 !== null ? val25.toFixed(2) : '—'} <span class="text-slate-300">'25</span></span>
                             </div>
                             <div class="mt-1">${badgeHtml}</div>
@@ -1277,9 +1297,9 @@
                     const ab = getBadge(avg26ForBadge, mPrior.avgAll);
 
                     strip.innerHTML =
-                        miniCard('⚡', 'Welds / Trailer',    mPrimary.avgWeld,   mPrior.avgWeld,   wb.text, wb.good) +
-                        miniCard('🎨', 'Finishing / Trailer', mPrimary.avgFinish, mPrior.avgFinish, fb.text, fb.good) +
-                        miniCard('📊', 'Overall / Trailer',  avg26ForBadge, mPrior.avgAll,    ab.text, ab.good);
+                        miniCard('⚡', 'Welds / Trailer',    mPrimary.avgWeld,   mPrior.avgWeld,   wb.text, wb.good, GOAL_WELD) +
+                        miniCard('🎨', 'Finishing / Trailer', mPrimary.avgFinish, mPrior.avgFinish, fb.text, fb.good, GOAL_FINISH) +
+                        miniCard('📊', 'Overall / Trailer',  avg26ForBadge, mPrior.avgAll,    ab.text, ab.good, GOAL_OVERALL);
                 })();
             })();
 
@@ -1750,20 +1770,22 @@
                     const lbl=good?'vs 2025 ✓ Improved':'vs 2025 ✗ Higher';
                     return `<div style="margin-top:5px;"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:${bg};color:${col};">${arrow} ${Math.abs(diff).toFixed(2)} (${pct}%)</span> <span style="font-size:10px;color:#6b7280;">${lbl}</span></div>`;
                 }
-                function card(icon, bg, border, label, val26, val25, rawCur, rawPrev) {
+                function card(icon, bg, border, label, val26, val25, rawCur, rawPrev, goal) {
+                    const overGoal = (goal !== undefined && rawCur !== null && rawCur > goal);
+                    const valColor = overGoal ? '#dc2626' : '#111827';
                     return `<div style="flex:1;background:${bg};border:1px solid ${border};border-radius:8px;padding:10px 14px;">
                         <div style="font-size:10px;font-weight:600;color:#374151;margin-bottom:5px;">${icon} ${label}</div>
                         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px;">
-                            <span style="font-size:20px;font-weight:800;color:#111827;">${val26}</span>
+                            <span style="font-size:20px;font-weight:800;color:${valColor};">${val26}</span>
                             <span style="font-size:11px;color:#9ca3af;">2025: ${val25}</span>
                         </div>
                         ${badge(rawCur, rawPrev)}
                     </div>`;
                 }
                 return `<div style="display:flex;gap:10px;margin-bottom:10px;">
-                    ${card('⚡','#fff7ed','#fed7aa','Missed + Rej. Welds / Trailer', kpi.y26.avgWeld,   kpi.y25.avgWeld,   kpi.y26.rawWeld,   kpi.y25.rawWeld)}
-                    ${card('🎨','#f5f3ff','#ddd6fe','Finishing Defects / Trailer',   kpi.y26.avgFinish, kpi.y25.avgFinish, kpi.y26.rawFinish, kpi.y25.rawFinish)}
-                    ${card('📊','#ecfdf5','#a7f3d0','Overall Avg Defects / Trailer', kpi.y26.avgAll,    kpi.y25.avgAll,    kpi.y26.rawAll,    kpi.y25.rawAll)}
+                    ${card('⚡','#fff7ed','#fed7aa','Missed + Rej. Welds / Trailer', kpi.y26.avgWeld,   kpi.y25.avgWeld,   kpi.y26.rawWeld,   kpi.y25.rawWeld, 3)}
+                    ${card('🎨','#f5f3ff','#ddd6fe','Finishing Defects / Trailer',   kpi.y26.avgFinish, kpi.y25.avgFinish, kpi.y26.rawFinish, kpi.y25.rawFinish, 4)}
+                    ${card('📊','#ecfdf5','#a7f3d0','Overall Avg Defects / Trailer', kpi.y26.avgAll,    kpi.y25.avgAll,    kpi.y26.rawAll,    kpi.y25.rawAll, 7)}
                 </div>`;
             }
 
@@ -2127,7 +2149,9 @@
                     return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:${bg};color:${col};">${arrow} ${Math.abs(diff).toFixed(2)} (${pct}%)</span> <span style="font-size:10px;color:#6b7280;">${label}</span>`;
                 }
 
-                function card(icon, iconBg, iconColor, borderColor, label, val26, val25raw, val25fmt, badgeHtml) {
+                function card(icon, iconBg, iconColor, borderColor, label, val26, val25raw, val25fmt, badgeHtml, goal, rawCur) {
+                    const overGoal = (goal !== undefined && rawCur !== undefined && rawCur !== null && rawCur > goal);
+                    const valColor = overGoal ? '#dc2626' : '#111827';
                     return `<div style="flex:1;background:#ffffff;border:1px solid ${borderColor};border-radius:12px;padding:16px 18px;">
                         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                             <div style="background:${iconBg};padding:8px;border-radius:10px;color:${iconColor};font-size:16px;line-height:1;">${icon}</div>
@@ -2136,7 +2160,7 @@
                         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:10px;">
                             <div>
                                 <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">2026 YTD</div>
-                                <div style="font-size:24px;font-weight:800;color:#111827;">${val26}</div>
+                                <div style="font-size:24px;font-weight:800;color:${valColor};">${val26}</div>
                             </div>
                             <div style="text-align:right;">
                                 <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">2025 Full Year</div>
@@ -2148,9 +2172,9 @@
                 }
 
                 return `<div style="display:flex;gap:14px;margin-bottom:16px;">
-                    ${card('⚡','#ffedd5','#ea580c','#fed7aa','Missed + Rejected Welds / Trailer', m26.avgWeld, m25.rawWeld, m25.avgWeld, badge(m26.rawWeld,m25.rawWeld))}
-                    ${card('🎨','#ede9fe','#7c3aed','#ddd6fe','Finishing Defects / Trailer',        m26.avgFinish, m25.rawFinish, m25.avgFinish, badge(m26.rawFinish,m25.rawFinish))}
-                    ${card('📊','#d1fae5','#059669','#a7f3d0','Overall Avg Defects / Trailer',      m26.avgAll, m25.rawAll, m25.avgAll, badge(m26.rawAll,m25.rawAll))}
+                    ${card('⚡','#ffedd5','#ea580c','#fed7aa','Missed + Rejected Welds / Trailer', m26.avgWeld, m25.rawWeld, m25.avgWeld, badge(m26.rawWeld,m25.rawWeld), 3, m26.rawWeld)}
+                    ${card('🎨','#ede9fe','#7c3aed','#ddd6fe','Finishing Defects / Trailer',        m26.avgFinish, m25.rawFinish, m25.avgFinish, badge(m26.rawFinish,m25.rawFinish), 4, m26.rawFinish)}
+                    ${card('📊','#d1fae5','#059669','#a7f3d0','Overall Avg Defects / Trailer',      m26.avgAll, m25.rawAll, m25.avgAll, badge(m26.rawAll,m25.rawAll), 7, m26.rawAll)}
                 </div>`;
             }
 
@@ -2203,11 +2227,12 @@
                         const col=good?'background:#dcfce7;color:#15803d':'background:#fee2e2;color:#b91c1c';
                         return `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;${col}">${arrow} ${Math.abs(diff).toFixed(2)} (${pct}%)</span>`;
                     }
+                    function valColor(cur, goal) { return (cur !== null && cur > goal) ? '#dc2626' : '#111827'; }
                     kpiHtml = `<div style="display:flex;gap:10px;margin-bottom:12px;">
                         <div style="flex:1;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;">
                             <div style="font-size:10px;color:#6b7280;margin-bottom:4px;">Weld Defects / Trailer</div>
                             <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-                                <span style="font-size:18px;font-weight:800;color:#111827;">${kpi.y26.avgWeld}</span>
+                                <span style="font-size:18px;font-weight:800;color:${valColor(kpi.y26.rawWeld,3)};">${kpi.y26.avgWeld}</span>
                                 <span style="font-size:12px;color:#9ca3af;">2025: ${kpi.y25.avgWeld}</span>
                             </div>
                             <div style="margin-top:4px;">${yoyBadge(kpi.y26.rawWeld,kpi.y25.rawWeld)}</div>
@@ -2215,7 +2240,7 @@
                         <div style="flex:1;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 12px;">
                             <div style="font-size:10px;color:#6b7280;margin-bottom:4px;">Finishing Defects / Trailer</div>
                             <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-                                <span style="font-size:18px;font-weight:800;color:#111827;">${kpi.y26.avgFinish}</span>
+                                <span style="font-size:18px;font-weight:800;color:${valColor(kpi.y26.rawFinish,4)};">${kpi.y26.avgFinish}</span>
                                 <span style="font-size:12px;color:#9ca3af;">2025: ${kpi.y25.avgFinish}</span>
                             </div>
                             <div style="margin-top:4px;">${yoyBadge(kpi.y26.rawFinish,kpi.y25.rawFinish)}</div>
@@ -2223,7 +2248,7 @@
                         <div style="flex:1;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:10px 12px;">
                             <div style="font-size:10px;color:#6b7280;margin-bottom:4px;">Overall Avg / Trailer</div>
                             <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-                                <span style="font-size:18px;font-weight:800;color:#111827;">${kpi.y26.avgAll}</span>
+                                <span style="font-size:18px;font-weight:800;color:${valColor(kpi.y26.rawAll,7)};">${kpi.y26.avgAll}</span>
                                 <span style="font-size:12px;color:#9ca3af;">2025: ${kpi.y25.avgAll}</span>
                             </div>
                             <div style="margin-top:4px;">${yoyBadge(kpi.y26.rawAll,kpi.y25.rawAll)}</div>
