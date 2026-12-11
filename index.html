@@ -825,14 +825,16 @@ function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >
 function refLine(label, val, n, color, dash) {
   return { type: 'line', label, data: Array(n).fill(val), borderColor: color, borderWidth: 2, borderDash: dash, pointRadius: 0, pointHitRadius: 0, pointStyle: 'line', fill: false, order: 0 };
 }
+let PRINT = false;   // true while rendering report images: smaller, print-sized fonts
 function baseOpts(title, showTitle, extra = {}) {
   return Object.assign({
     animation: false, responsive: true, maintainAspectRatio: false,
     devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2),
     interaction: { mode: 'index', intersect: false },
+    layout: { padding: { left: 6, right: 10, bottom: 4 } },
     plugins: {
-      title: { display: showTitle, text: title, color: C.text, font: { size: 15, weight: '600' }, padding: { bottom: 12 } },
-      legend: { position: 'top', align: 'start', labels: { usePointStyle: true, boxWidth: 8, padding: 14, color: C.text, sort: (a, b) => a.datasetIndex - b.datasetIndex } },
+      title: { display: showTitle, text: title, color: C.text, font: { size: PRINT ? 12 : 15, weight: '600' }, padding: { top: PRINT ? 10 : 12, bottom: PRINT ? 8 : 12 } },
+      legend: { position: 'top', align: 'start', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: PRINT ? 10 : 14, color: C.text, sort: (a, b) => a.datasetIndex - b.datasetIndex } },
       tooltip: { backgroundColor: '#fff', titleColor: C.text, bodyColor: C.text, borderColor: C.border, borderWidth: 1, padding: 10 }
     }
   }, extra);
@@ -850,12 +852,12 @@ function chartConfig(type, v, showTitle) {
     if (plantRef?.dpt) ds.push(refLine(`${v.refYear} plant avg (${fmt2(plantRef.dpt)})`, +plantRef.dpt.toFixed(2), n, C.muted, [4, 4]));
     if (lineRef?.dpt) ds.push(refLine(`${v.refYear} ${ln} avg (${fmt2(lineRef.dpt)})`, +lineRef.dpt.toFixed(2), n, C.yellow, [4, 4]));
     return { type: 'bar', data: { labels: series.labels, datasets: ds }, plugins: [bgPlugin],
-      options: baseOpts(title, showTitle, { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: 'Defects / trailer' }, grid: { color: C.border } } } }) };
+      options: baseOpts(title, showTitle, { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grace: '10%', title: { display: true, text: 'Defects / trailer' }, grid: { color: C.border } } } }) };
   };
   const hbar = (data, title, axis, barColor) => ({
     type: 'bar', data: { labels: data.map(d => d.name), datasets: [{ label: axis, data: data.map(d => d.val), backgroundColor: barColor, borderRadius: 4, maxBarThickness: 22 }] }, plugins: [bgPlugin],
     options: baseOpts(title, showTitle, { indexAxis: 'y', interaction: { mode: 'nearest', axis: 'y', intersect: false },
-      plugins: { title: { display: showTitle, text: title, color: C.text, font: { size: 15, weight: '600' }, padding: { bottom: 12 } }, legend: { display: false },
+      plugins: { title: { display: showTitle, text: title, color: C.text, font: { size: PRINT ? 12 : 15, weight: '600' }, padding: { top: PRINT ? 10 : 12, bottom: PRINT ? 8 : 12 } }, legend: { display: false },
         tooltip: { backgroundColor: '#fff', titleColor: C.text, bodyColor: C.text, borderColor: C.border, borderWidth: 1, padding: 10 } },
       scales: { x: { beginAtZero: true, title: { display: true, text: axis }, grid: { color: C.border } }, y: { grid: { display: false }, ticks: { color: C.text, autoSkip: false } } } })
   });
@@ -867,8 +869,8 @@ function chartConfig(type, v, showTitle) {
         datasets: [{ data: items.map(d => d.val), backgroundColor: items.map((d, i) => d.name === 'Other' ? OTHER_COLOR : CAT_COLORS[i]), borderColor: '#fff', borderWidth: 2 }] },
       plugins: [bgPlugin],
       options: baseOpts(title, showTitle, { cutout: '62%', interaction: { mode: 'nearest', intersect: true },
-        plugins: { title: { display: showTitle, text: title, color: C.text, font: { size: 15, weight: '600' }, padding: { bottom: 12 } },
-          legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, padding: 10, color: C.text } },
+        plugins: { title: { display: showTitle, text: title, color: C.text, font: { size: PRINT ? 12 : 15, weight: '600' }, padding: { top: PRINT ? 10 : 12, bottom: PRINT ? 8 : 12 } },
+          legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: PRINT ? 6 : 10, color: C.text } },
           tooltip: { backgroundColor: '#fff', titleColor: C.text, bodyColor: C.text, borderColor: C.border, borderWidth: 1, callbacks: { label: c => ` ${c.raw} defects` } } } }) };
   };
   const tf = tfLabel(v.tf);
@@ -878,7 +880,7 @@ function chartConfig(type, v, showTitle) {
     case 'lineComp': return { type: 'bar', data: { labels: LINES.map(l => `Line ${l}`), datasets: [
         { type: 'bar', label: 'Defects / trailer', data: v.lineComp, backgroundColor: LINES.map(l => LINE_COLORS[l]), borderRadius: 4, maxBarThickness: 90, order: 2 },
         refLine(`Goal (< ${GOALS.dpt})`, GOALS.dpt, 4, C.red, [6, 4])] }, plugins: [bgPlugin],
-      options: baseOpts(`Line vs. Line – Defects / Trailer (${v.detailLabel})`, showTitle, { scales: { x: { grid: { display: false }, ticks: { color: C.text, font: { weight: '600', size: 13 } } }, y: { beginAtZero: true, title: { display: true, text: 'Defects / trailer' }, grid: { color: C.border } } } }) };
+      options: baseOpts(`Line vs. Line – Defects / Trailer (${v.detailLabel})`, showTitle, { scales: { x: { grid: { display: false }, ticks: { color: C.text, font: { weight: '600', size: PRINT ? 11 : 13 } } }, y: { beginAtZero: true, grace: '10%', title: { display: true, text: 'Defects / trailer' }, grid: { color: C.border } } } }) };
     case 'category': return hbar(v.category, `${ln} – Defects / Trailer by Category (${v.detailLabel})`, 'Defects / trailer', color);
     case 'operator': return hbar(v.operator, `${ln} – Top 10 Operators (${v.detailLabel})`, 'Total defects', color);
     case 'section': return donut(v.section, `${ln} – Section of Line (${v.detailLabel})`);
@@ -887,16 +889,29 @@ function chartConfig(type, v, showTitle) {
 }
 
 // Render a chart off-screen to a PNG data URL (for reports)
-function chartImage(type, v, w = 900, h = 420) {
+function chartImage(type, v, w, h) {
+  // Rendered at the exact CSS size it prints at (1:1), so text is the same size in every chart.
   const holder = document.createElement('div');
   holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px`;
   const cv = document.createElement('canvas'); holder.appendChild(cv); document.body.appendChild(holder);
-  const cfg = chartConfig(type, v, true);
-  cfg.options.devicePixelRatio = 2;
-  const ch = new Chart(cv, cfg);
-  const url = ch.toBase64Image('image/png', 1);
-  ch.destroy(); holder.remove();
-  return url;
+  PRINT = true; const prevSize = Chart.defaults.font.size; Chart.defaults.font.size = 10;
+  try {
+    const cfg = chartConfig(type, v, true);
+    cfg.options.devicePixelRatio = 3;
+    const ch = new Chart(cv, cfg);
+    const url = ch.toBase64Image('image/png', 1);
+    ch.destroy();
+    return url;
+  } finally { PRINT = false; Chart.defaults.font.size = prevSize; holder.remove(); }
+}
+
+// Printable content area in CSS px (Letter, 0.4in margins)
+const PAGE = { landscape: { w: 979, h: 739 }, portrait: { w: 739, h: 979 } };
+// One row of charts, each drawn to fit its column exactly
+function chartRow(types, v, h, orient = 'landscape') {
+  const n = types.length, gap = 10;
+  const w = Math.floor((PAGE[orient].w - gap * (n - 1)) / n) - 2;   // minus 2px image border
+  return `<div class="row">${types.map(t => `<div class="col"><img src="${chartImage(t, v, w, h)}" style="height:${h + 2}px"></div>`).join('')}</div>`;
 }
 
 /* ===================== RENDER ===================== */
@@ -1152,16 +1167,17 @@ body { font-family: 'Segoe UI', -apple-system, Roboto, Arial, sans-serif; color:
 .rh .ttl { display: flex; align-items: center; gap: 12px; }
 .rh .ttl img { width: 40px; height: 40px; border: 0; border-radius: 0; }
 .rh .meta { font-size: 10px; color: #C9D0DA; text-align: right; line-height: 1.5; }
-.sec { margin-bottom: 14px; break-inside: avoid; }
-.sec-h { font-size: 14px; font-weight: 700; padding: 6px 0; margin-bottom: 8px; border-bottom: 1px solid #E2E4E8; display: flex; align-items: center; gap: 8px; }
+.sec { margin-bottom: 12px; }
+.sec.keep { break-inside: avoid; }
+.sec-h { break-after: avoid; font-size: 14px; font-weight: 700; padding: 4px 0 6px; margin-bottom: 8px; border-bottom: 1px solid #E2E4E8; display: flex; align-items: center; gap: 8px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .row { display: flex; gap: 10px; margin-bottom: 10px; break-inside: avoid; }
 .col { flex: 1; min-width: 0; }
-img { width: 100%; height: auto; display: block; border: 1px solid #E2E4E8; border-radius: 4px; }
+img { width: 100%; display: block; border: 1px solid #E2E4E8; border-radius: 4px; }
 .pb { break-after: page; }
-.kpis { display: flex; gap: 10px; margin-bottom: 10px; }
-.k { flex: 1; border: 1px solid #E2E4E8; border-radius: 6px; padding: 10px 12px; position: relative; background: #fff; }
-.k .lab { font-size: 10px; font-weight: 600; color: #5F6673; display: flex; align-items: center; gap: 6px; }
+.kpis { display: flex; gap: 10px; margin-bottom: 10px; break-inside: avoid; break-after: avoid; }
+.k { flex: 1; min-width: 0; border: 1px solid #E2E4E8; border-radius: 6px; padding: 9px 11px; position: relative; background: #fff; }
+.k .lab { font-size: 10.5px; white-space: nowrap; font-weight: 600; color: #5F6673; display: flex; align-items: center; gap: 6px; }
 .k .lab .b { margin-left: auto; align-self: flex-start; }
 .k .ico { width: 22px; height: 22px; border-radius: 50%; background: #EAF1FE; color: #2563EB; display: inline-flex; align-items: center; justify-content: center; }
 .k .ico svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1170,8 +1186,8 @@ img { width: 100%; height: auto; display: block; border: 1px solid #E2E4E8; bord
 .k .v.over { color: #DC2626; }
 .k .p { font-size: 10px; color: #5F6673; text-align: right; }
 .k .p b { display: block; font-size: 13px; color: #1A1A2E; }
-.k .f { font-size: 9px; color: #5F6673; margin-top: 6px; padding-top: 5px; border-top: 1px solid #E2E4E8; display: flex; justify-content: space-between; }
-.b { font-size: 9px; white-space: nowrap; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+.k .f { font-size: 10px; color: #5F6673; margin-top: 6px; padding-top: 5px; border-top: 1px solid #E2E4E8; display: flex; justify-content: space-between; }
+.b { font-size: 9.5px; white-space: nowrap; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
 .b.good { background: #E8F6EC; color: #11813A; } .b.bad { background: #FDECEC; color: #B91C1C; } .b.neutral { background: #F0F1F3; color: #5F6673; }
 `;
 function reportKpis(v) {
@@ -1204,12 +1220,8 @@ function needData() { if (!rows.length) { showToast('Load the Quality Issues fil
 function fullPageReport() {
   if (needData()) return;
   const v = computeView(state.line, state.tf, state.month);
-  const img = t => chartImage(t, v);
-  const body = `<div class="pb">${reportKpis(v)}
-    <div class="row"><div class="col"><img src="${img('weekly')}"></div><div class="col"><img src="${img('monthly')}"></div></div>
-    <div class="row"><div class="col"><img src="${chartImage('lineComp', v, 1400, 380)}"></div></div></div>
-    <div class="row"><div class="col"><img src="${img('category')}"></div><div class="col"><img src="${img('operator')}"></div></div>
-    <div class="row"><div class="col"><img src="${img('section')}"></div><div class="col"><img src="${img('location')}"></div></div>`;
+  const body = `<div class="pb">${reportKpis(v)}${chartRow(['weekly', 'monthly'], v, 260)}${chartRow(['lineComp'], v, 230)}</div>
+    ${chartRow(['category', 'operator'], v, 320)}${chartRow(['section', 'location'], v, 320)}`;
   openReport(`${lineName(state.line)} Quality Report – ${tfLabel(state.tf)}`, `Timeframe: ${tfLabel(state.tf)} · Detail charts: ${v.detailLabel}`, body);
 }
 
@@ -1219,11 +1231,11 @@ function valueStreamReport() {
   setTimeout(() => {
     const plant = computeView('All', state.tf, 'All');
     let body = `<div class="pb">${reportKpis(plant)}
-      <div class="row"><div class="col"><img src="${chartImage('lineComp', plant)}"></div><div class="col"><img src="${chartImage('monthly', plant)}"></div></div></div>`;
+      ${chartRow(['lineComp', 'monthly'], plant, 460)}</div>`;
     LINES.forEach((l, i) => {
       const v = computeView(l, state.tf, 'All');
-      body += `<div class="sec ${i === 1 ? 'pb' : ''}">${secHead(l)}${reportKpis(v)}
-        <div class="row"><div class="col"><img src="${chartImage('weekly', v, 900, 340)}"></div><div class="col"><img src="${chartImage('category', v, 900, 340)}"></div></div></div>`;
+      body += `<div class="sec keep ${i === 1 ? 'pb' : ''}">${secHead(l)}${reportKpis(v)}
+        ${chartRow(['weekly', 'category'], v, 190)}</div>`;
     });
     openReport(`Value Stream Quality Report – ${tfLabel(state.tf)}`, `Timeframe: ${tfLabel(state.tf)}`, body);
   }, 30);
@@ -1285,14 +1297,14 @@ function customReport() {
   setTimeout(() => {
     let body = '';
     if (incComp) { const plant = computeView('All', state.tf, state.month);
-      body += `<div class="sec">${secHead('All')}${reportKpis(plant)}<div class="row"><div class="col"><img src="${chartImage('lineComp', plant, 1400, 420)}"></div></div></div>`; }
+      body += `<div class="sec">${secHead('All')}${reportKpis(plant)}${chartRow(['lineComp'], plant, orient === 'landscape' ? 260 : 300, orient)}</div>`; }
     lines.forEach(l => {
       const s = rptSel[l], v = computeView(l, state.tf, state.month);
       body += `<div class="sec">${secHead(l)}`;
       if (s.has('kpis')) body += reportKpis(v);
       [['weekly', 'monthly'], ['category', 'operator'], ['section', 'location']].forEach(([a, b]) => {
         const cols = [a, b].filter(x => s.has(x)); if (!cols.length) return;
-        body += `<div class="row">${cols.map(x => `<div class="col"><img src="${chartImage(x, v)}"></div>`).join('')}</div>`;
+        body += chartRow(cols, v, orient === 'landscape' ? 260 : 300, orient);
       });
       body += '</div>';
     });
